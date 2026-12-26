@@ -1,0 +1,1585 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Spin and Eat — Don't know what to eat? Let it decide.</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Fredoka (headings/buttons) & Plus Jakarta Sans (UI text) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brandRed: '#E63946',
+            brandOrange: '#F77F00',
+            brandYellow: '#FCBF49',
+            brandCream: '#FFFDF7',
+            brandDark: '#1D1D1F',
+            brandSoft: '#FFF4E0',
+          },
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          boxShadow: {
+            app: '0 20px 60px -15px rgba(230, 57, 70, 0.18), 0 0 0 1px rgba(29, 29, 31, 0.06)',
+            btn: '0 6px 0 #b82530',
+            btnActive: '0 2px 0 #b82530',
+            card: '0 4px 16px rgba(29, 29, 31, 0.06)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: radial-gradient(circle at top left, #FFE8C2 0%, #FFFDF7 45%, #FFE3E6 100%);
+      color: #1D1D1F;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Hide scrollbar cleanly for horizontal pill rows */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* 3D tactile SPIN button */
+    .spin-cta {
+      font-family: 'Fredoka', sans-serif;
+      background: linear-gradient(135deg, #E63946 0%, #F77F00 100%);
+      box-shadow: 0 7px 0 #a8202c, 0 14px 28px rgba(230, 57, 70, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+    }
+    .spin-cta:hover:not(:disabled) {
+      filter: brightness(1.04);
+    }
+    .spin-cta:active:not(:disabled) {
+      transform: translateY(5px);
+      box-shadow: 0 2px 0 #a8202c, 0 6px 14px rgba(230, 57, 70, 0.25);
+    }
+    .spin-cta:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    /* Smooth wheel pointer bounce */
+    @keyframes pointerTick {
+      0%, 100% { transform: translateX(-50%) rotate(0deg); }
+      50% { transform: translateX(-50%) rotate(-12deg); }
+    }
+    .pointer-bounce {
+      animation: pointerTick 0.12s ease-in-out infinite;
+    }
+
+    /* Modal slide up */
+    @keyframes modalPop {
+      0% { opacity: 0; transform: translateY(30px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-pop {
+      animation: modalPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Subtle pulse for active money/mood selections */
+    .chip-active {
+      background: #1D1D1F !important;
+      color: #FFFDF7 !important;
+      border-color: #1D1D1F !important;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(29, 29, 31, 0.16);
+    }
+
+    .money-active {
+      background: linear-gradient(135deg, #F77F00 0%, #E63946 100%) !important;
+      color: #FFFFFF !important;
+      border-color: transparent !important;
+      box-shadow: 0 8px 18px rgba(247, 127, 0, 0.28);
+    }
+    .money-active .money-sub {
+      color: rgba(255, 255, 255, 0.9) !important;
+    }
+
+    .mood-active {
+      background: #FCBF49 !important;
+      color: #1D1D1F !important;
+      border-color: #E5A527 !important;
+      box-shadow: 0 6px 14px rgba(252, 191, 73, 0.35);
+    }
+  </style>
+</head>
+<body class="flex justify-center items-start sm:py-6 sm:px-4">
+
+  <!-- Confetti Canvas Overlay -->
+  <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50 w-full h-full"></canvas>
+
+  <!-- Centered App Shell (Mobile-First, Sleek Card on Desktop) -->
+  <div class="w-full max-w-[460px] min-h-screen sm:min-h-[820px] sm:rounded-[34px] bg-brandCream sm:shadow-app flex flex-col relative overflow-hidden">
+
+    <!-- ==================== TOP BAR ==================== -->
+    <header class="sticky top-0 z-30 bg-brandCream/95 backdrop-blur-md border-b border-black/5 px-4 pt-3 pb-3">
+      <div class="flex items-center justify-between gap-2">
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-brandRed via-brandOrange to-brandYellow flex items-center justify-center text-white text-xl shadow-sm shrink-0">
+            🍽️
+          </div>
+          <div class="leading-tight truncate">
+            <h1 class="font-display font-bold text-xl text-brandDark tracking-tight leading-none">
+              Spin <span class="text-brandRed">&amp;</span> Eat
+            </h1>
+            <p class="text-[11px] font-medium text-neutral-500 mt-0.5 truncate">
+              Don't know what to eat? Let it decide.
+            </p>
+          </div>
+        </div>
+
+        <!-- Controls: Sound Toggle & Region Switch -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Region / Currency Switch -->
+          <button
+            id="regionToggle"
+            type="button"
+            class="h-10 px-3 rounded-xl bg-white border border-black/10 flex items-center gap-1.5 text-xs font-bold text-brandDark shadow-sm active:scale-95 transition"
+            title="Switch Region & Currency"
+          >
+            <span id="regionFlag">🇨🇦</span>
+            <span id="regionCurrency">$</span>
+          </button>
+
+          <!-- Sound Toggle -->
+          <button
+            id="soundToggle"
+            type="button"
+            class="w-10 h-10 rounded-xl bg-white border border-black/10 flex items-center justify-center text-base shadow-sm active:scale-95 transition"
+            title="Toggle Sound"
+            aria-label="Toggle Sound"
+          >
+            🔊
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== MAIN SCROLLABLE CONTENT ==================== -->
+    <main class="flex-1 overflow-y-auto px-4 pt-3 pb-28">
+
+      <!-- *************** TAB 1: SPIN *************** -->
+      <section id="tab-spin" class="space-y-4">
+
+        <!-- Quick Filter Pills: Cuisine & Meal -->
+        <div class="space-y-2.5">
+          <!-- Cuisine Row -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mr-1 shrink-0">Food</span>
+            <button data-filter="cuisine" data-value="All" class="filter-chip min-h-[38px] px-3.5 rounded-full text-xs font-bold border border-black/10 bg-white text-brandDark transition shrink-0 chip-active">All</button>
+            <button data-filter="cuisine" data-value="Nigerian" class="filter-chip min-h-[38px] px-3.5 rounded-full text-xs font-bold border border-black/10 bg-white text-brandDark transition shrink-0">🇳🇬 Nigerian</button>
+            <button data-filter="cuisine" data-value="Western" class="filter-chip min-h-[38px] px-3.5 rounded-full text-xs font-bold border border-black/10 bg-white text-brandDark transition shrink-0">🍔 Western</button>
+          </div>
+
+          <!-- Meal Row -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mr-1 shrink-0">Meal</span>
+            <button data-filter="meal" data-value="All" class="filter-chip min-h-[38px] px-3.5 rounded-full text-xs font-bold border border-black/10 bg-white text-brandDark transition shrink-0 chip-active">All</button>
+            <button data-filter="meal" data-value="Breakfast" class="filter-chip min-h-[38px] px-3.5 rounded-full text-xs font-bold border border-black/10 bg-white text-brandDark transition shrink-0">🌅 Breakfast</button>
+            <button data-filter="meal" data-value="Lunch" class="filter-chip min-h-[38px] px-3.5 rounded-full text-xs font-bold border border-black/10 bg-white text-brandDark transition shrink-0">☀️ Lunch</button>
+            <button data-filter="meal" data-value="Dinner" class="filter-chip min-h-[38px] px-3.5 rounded-full text-xs font-bold border border-black/10 bg-white text-brandDark transition shrink-0">🌙 Dinner</button>
+          </div>
+        </div>
+
+        <!-- Step 1: Money Level -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-display font-bold text-sm text-brandDark flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-brandRed text-white text-[11px] flex items-center justify-center">1</span>
+              Money Level
+            </h2>
+            <span id="moneyHint" class="text-[11px] font-semibold text-brandOrange">Tap to pick</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-money="Broke" class="money-btn min-h-[68px] p-2.5 rounded-2xl bg-white border-2 border-black/5 shadow-card flex flex-col items-center justify-center text-center transition active:scale-95">
+              <span class="text-xl leading-none mb-1">🪙</span>
+              <span class="font-display font-bold text-sm leading-tight">Broke</span>
+              <span class="money-sub text-[10px] font-medium text-neutral-500 mt-0.5 leading-tight">Cheap &amp; filling</span>
+            </button>
+            <button data-money="Normal" class="money-btn min-h-[68px] p-2.5 rounded-2xl bg-white border-2 border-black/5 shadow-card flex flex-col items-center justify-center text-center transition active:scale-95 money-active">
+              <span class="text-xl leading-none mb-1">💵</span>
+              <span class="font-display font-bold text-sm leading-tight">Normal</span>
+              <span class="money-sub text-[10px] font-medium text-neutral-500 mt-0.5 leading-tight">Everyday comfort</span>
+            </button>
+            <button data-money="Big Day" class="money-btn min-h-[68px] p-2.5 rounded-2xl bg-white border-2 border-black/5 shadow-card flex flex-col items-center justify-center text-center transition active:scale-95">
+              <span class="text-xl leading-none mb-1">👑</span>
+              <span class="font-display font-bold text-sm leading-tight">Big Day</span>
+              <span class="money-sub text-[10px] font-medium text-neutral-500 mt-0.5 leading-tight">Treat yourself</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: Mood Selector -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-display font-bold text-sm text-brandDark flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-brandOrange text-white text-[11px] flex items-center justify-center">2</span>
+              Mood
+            </h2>
+            <button id="clearMoodBtn" class="text-[11px] font-semibold text-neutral-400 hover:text-brandRed transition">
+              Any mood
+            </button>
+          </div>
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            <button data-mood="Hungry" class="mood-btn min-h-[48px] px-3.5 rounded-2xl bg-white border-2 border-black/5 shadow-card flex items-center gap-1.5 shrink-0 transition active:scale-95">
+              <span class="text-lg">🤤</span>
+              <span class="text-left leading-tight">
+                <span class="block font-display font-bold text-xs">Hungry</span>
+                <span class="block text-[10px] text-neutral-500">Plenty food</span>
+              </span>
+            </button>
+            <button data-mood="Tired" class="mood-btn min-h-[48px] px-3.5 rounded-2xl bg-white border-2 border-black/5 shadow-card flex items-center gap-1.5 shrink-0 transition active:scale-95">
+              <span class="text-lg">😴</span>
+              <span class="text-left leading-tight">
+                <span class="block font-display font-bold text-xs">Tired</span>
+                <span class="block text-[10px] text-neutral-500">Low stress</span>
+              </span>
+            </button>
+            <button data-mood="Happy" class="mood-btn min-h-[48px] px-3.5 rounded-2xl bg-white border-2 border-black/5 shadow-card flex items-center gap-1.5 shrink-0 transition active:scale-95">
+              <span class="text-lg">🥳</span>
+              <span class="text-left leading-tight">
+                <span class="block font-display font-bold text-xs">Happy</span>
+                <span class="block text-[10px] text-neutral-500">Enjoyment</span>
+              </span>
+            </button>
+            <button data-mood="Sad" class="mood-btn min-h-[48px] px-3.5 rounded-2xl bg-white border-2 border-black/5 shadow-card flex items-center gap-1.5 shrink-0 transition active:scale-95">
+              <span class="text-lg">🫂</span>
+              <span class="text-left leading-tight">
+                <span class="block font-display font-bold text-xs">Sad</span>
+                <span class="block text-[10px] text-neutral-500">Comfort food</span>
+              </span>
+            </button>
+            <button data-mood="Light" class="mood-btn min-h-[48px] px-3.5 rounded-2xl bg-white border-2 border-black/5 shadow-card flex items-center gap-1.5 shrink-0 transition active:scale-95">
+              <span class="text-lg">🥗</span>
+              <span class="text-left leading-tight">
+                <span class="block font-display font-bold text-xs">Light</span>
+                <span class="block text-[10px] text-neutral-500">Small bite</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Fallback Notice (shown only when filter widens) -->
+        <div id="fallbackNotice" class="hidden rounded-xl bg-brandSoft border border-brandYellow/70 px-3 py-2 text-xs font-semibold text-amber-900 flex items-center gap-2">
+          <span>✨</span>
+          <span id="fallbackText">Showing close matches for your mood.</span>
+        </div>
+
+        <!-- Step 3: Interactive Spinning Wheel -->
+        <div class="bg-white rounded-[28px] p-4 shadow-card border border-black/5 flex flex-col items-center relative">
+          <div class="w-full flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+              <span id="matchCount">0</span> meals on the plate
+            </span>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" id="noRepeatQuick" class="sr-only peer" />
+              <div class="w-8 h-4.5 bg-neutral-200 rounded-full peer peer-checked:bg-brandRed relative transition after:content-[''] after:w-3.5 after:h-3.5 after:bg-white after:rounded-full after:absolute after:top-0.5 after:left-0.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+              <span class="text-[11px] font-bold text-neutral-600">No Repeat</span>
+            </label>
+          </div>
+
+          <!-- Wheel Wrapper -->
+          <div class="relative w-full max-w-[300px] aspect-square my-1 flex items-center justify-center">
+            <!-- Top Pointer -->
+            <div
+              id="wheelPointer"
+              class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 drop-shadow-md pointer-events-none"
+            >
+              <svg width="34" height="36" viewBox="0 0 34 36" fill="none">
+                <path d="M17 34L4 8C2.5 5 4.7 2 8 2H26C29.3 2 31.5 5 30 8L17 34Z" fill="#1D1D1F" stroke="#FFFDF7" stroke-width="3"/>
+                <circle cx="17" cy="11" r="4" fill="#FCBF49"/>
+              </svg>
+            </div>
+
+            <!-- Canvas -->
+            <canvas id="wheelCanvas" class="w-full h-full rounded-full shadow-lg"></canvas>
+
+            <!-- Center Hub Button -->
+            <button
+              id="hubSpinBtn"
+              type="button"
+              class="absolute w-16 h-16 rounded-full bg-white border-4 border-brandDark shadow-md flex items-center justify-center font-display font-bold text-xs text-brandDark tracking-wide hover:scale-105 active:scale-95 transition z-10"
+            >
+              SPIN
+            </button>
+          </div>
+
+          <!-- Big Prominent SPIN CTA -->
+          <button
+            id="spinBtn"
+            type="button"
+            class="spin-cta w-full min-h-[56px] rounded-2xl text-white font-bold text-xl tracking-wide mt-4 flex items-center justify-center gap-2"
+          >
+            <span>SPIN NOW</span>
+            <span class="text-2xl leading-none">🎲</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- *************** TAB 2: FAVORITES *************** -->
+      <section id="tab-favorites" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-display font-bold text-2xl text-brandDark">My Favorites</h2>
+            <p class="text-xs font-medium text-neutral-500">Saved right on your device — no login needed.</p>
+          </div>
+          <span id="favHeaderCount" class="px-3 py-1 rounded-full bg-brandRed/10 text-brandRed font-display font-bold text-xs">0 saved</span>
+        </div>
+        <div id="favoritesList" class="space-y-3"></div>
+      </section>
+
+      <!-- *************** TAB 3: HISTORY *************** -->
+      <section id="tab-history" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="font-display font-bold text-2xl text-brandDark">Recent Spins</h2>
+            <p class="text-xs font-medium text-neutral-500">Keep track of what you ate recently.</p>
+          </div>
+          <button
+            id="clearHistoryBtn"
+            type="button"
+            class="min-h-[38px] px-3 rounded-xl bg-white border border-black/10 text-xs font-bold text-neutral-600 hover:text-brandRed transition shrink-0"
+          >
+            Clear
+          </button>
+        </div>
+
+        <!-- No Repeat Banner Card -->
+        <div class="rounded-2xl bg-brandSoft border border-brandYellow/70 p-3.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h3 class="font-display font-bold text-sm text-brandDark">No Repeat Mode</h3>
+            <p class="text-[11px] font-medium text-neutral-600">Skip your last 5 meals when spinning the wheel.</p>
+          </div>
+          <label class="inline-flex items-center cursor-pointer shrink-0">
+            <input type="checkbox" id="noRepeatToggle" class="sr-only peer" />
+            <div class="w-12 h-7 bg-neutral-300 rounded-full peer peer-checked:bg-brandRed relative transition after:content-[''] after:w-5 after:h-5 after:bg-white after:rounded-full after:absolute after:top-1 after:left-1 after:transition-all peer-checked:after:translate-x-5"></div>
+          </label>
+        </div>
+
+        <div id="historyList" class="space-y-3"></div>
+      </section>
+    </main>
+
+    <!-- ==================== BOTTOM NAVIGATION ==================== -->
+    <nav class="sticky bottom-0 z-30 bg-white/95 backdrop-blur-md border-t border-black/5 px-3 py-2 flex items-center justify-around">
+      <button data-tab="spin" class="nav-btn min-h-[52px] flex-1 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-brandRed font-bold transition">
+        <span class="text-xl leading-none">🎡</span>
+        <span class="text-[11px]">Spin</span>
+      </button>
+      <button data-tab="favorites" class="nav-btn min-h-[52px] flex-1 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-neutral-500 font-semibold transition relative">
+        <span class="text-xl leading-none relative">
+          ❤️
+          <span id="favBadge" class="hidden absolute -top-1.5 -right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-brandRed text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        </span>
+        <span class="text-[11px]">Favorites</span>
+      </button>
+      <button data-tab="history" class="nav-btn min-h-[52px] flex-1 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-neutral-500 font-semibold transition">
+        <span class="text-xl leading-none">🕒</span>
+        <span class="text-[11px]">History</span>
+      </button>
+    </nav>
+
+    <!-- ==================== RESULT MODAL ==================== -->
+    <div id="resultModal" class="hidden fixed inset-0 z-40 bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="modal-pop w-full max-w-[440px] max-h-[92vh] overflow-y-auto bg-brandCream rounded-t-[32px] sm:rounded-[32px] shadow-2xl border border-black/5 relative">
+
+        <!-- Close Button -->
+        <button
+          id="closeResultBtn"
+          type="button"
+          class="absolute top-3.5 right-3.5 z-10 w-10 h-10 rounded-full bg-white/90 text-brandDark font-bold text-lg shadow-sm flex items-center justify-center active:scale-95 transition"
+          aria-label="Close"
+        >
+          ✕
+        </button>
+
+        <!-- Hero Visual Banner -->
+        <div id="resultBanner" class="w-full pt-8 pb-6 px-5 text-center bg-gradient-to-br from-brandYellow via-brandOrange to-brandRed text-white relative overflow-hidden">
+          <div class="text-7xl drop-shadow-md mb-2" id="resultEmoji">🍛</div>
+          <p class="text-[11px] font-extrabold uppercase tracking-widest text-white/90 mb-1">Spin and Eat picked:</p>
+          <h2 id="resultName" class="font-display font-bold text-3xl leading-tight drop-shadow-sm">Jollof Rice + Chicken</h2>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <!-- Tags & Price Pill -->
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <span id="resultPricePill" class="px-3.5 py-1.5 rounded-full bg-brandDark text-brandYellow font-display font-bold text-sm">
+              Normal • $15 – $22
+            </span>
+            <span id="resultCuisineTag" class="px-3 py-1.5 rounded-full bg-white border border-black/10 text-xs font-bold text-brandDark">
+              🇳🇬 Nigerian
+            </span>
+            <span id="resultMealTag" class="px-3 py-1.5 rounded-full bg-white border border-black/10 text-xs font-bold text-brandDark">
+              Lunch • Dinner
+            </span>
+          </div>
+
+          <!-- Where to Get It Card -->
+          <div class="bg-white rounded-2xl p-4 border border-black/5 shadow-card space-y-3">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">📍</span>
+              <h3 class="font-display font-bold text-base text-brandDark">Where to get it</h3>
+            </div>
+
+            <!-- Find Near Me (Google Maps) -->
+            <a
+              id="mapsLink"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="w-full min-h-[48px] rounded-xl bg-brandSoft border border-brandYellow/80 text-brandDark font-bold text-sm flex items-center justify-center gap-2 hover:bg-brandYellow/30 transition active:scale-[0.98]"
+            >
+              <span>🗺️</span>
+              <span>Find Near Me on Google Maps</span>
+            </a>
+
+            <!-- Dynamic Delivery Apps -->
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mb-2">
+                Order Delivery (<span id="deliveryRegionLabel">North America</span>)
+              </p>
+              <div id="deliveryButtons" class="grid grid-cols-3 gap-2"></div>
+            </div>
+
+            <!-- Make It at Home -->
+            <div class="pt-2 border-t border-black/5 flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Make it at home</p>
+                <p id="resultQuickTip" class="text-xs font-medium text-neutral-600 mt-0.5 leading-snug"></p>
+              </div>
+              <a
+                id="recipeLink"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="min-h-[38px] px-3 rounded-xl bg-red-50 text-brandRed font-bold text-xs flex items-center gap-1 shrink-0 hover:bg-red-100 transition"
+              >
+                ▶ Recipe
+              </a>
+            </div>
+          </div>
+
+          <!-- 3 Primary Actions -->
+          <div class="grid grid-cols-3 gap-2.5 pt-1">
+            <button
+              id="saveFavBtn"
+              type="button"
+              class="min-h-[54px] rounded-2xl bg-white border-2 border-black/10 text-brandDark font-display font-bold text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition"
+            >
+              <span id="saveFavIcon" class="text-lg leading-none">🤍</span>
+              <span id="saveFavText" class="text-xs">I Like It</span>
+            </button>
+
+            <button
+              id="spinAgainBtn"
+              type="button"
+              class="min-h-[54px] rounded-2xl bg-brandOrange text-white font-display font-bold text-sm flex flex-col items-center justify-center gap-0.5 shadow-md active:scale-95 transition"
+            >
+              <span class="text-lg leading-none">🔄</span>
+              <span class="text-xs">Spin Again</span>
+            </button>
+
+            <button
+              id="shareWhatsappBtn"
+              type="button"
+              class="min-h-[54px] rounded-2xl bg-[#25D366] text-white font-display font-bold text-sm flex flex-col items-center justify-center gap-0.5 shadow-md active:scale-95 transition"
+            >
+              <span class="text-lg leading-none">📲</span>
+              <span class="text-xs">Share</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle Toast Message (Never uses alert()) -->
+    <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-all duration-200 px-4 py-2.5 rounded-full bg-brandDark text-white text-xs font-bold shadow-lg whitespace-nowrap">
+      Saved!
+    </div>
+
+    <!-- ==================== MULTI-PLATFORM SHARE SHEET ==================== -->
+    <div id="shareModal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="modal-pop w-full max-w-[440px] bg-brandCream rounded-t-[32px] sm:rounded-[32px] shadow-2xl border border-black/5 p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-display font-bold text-xl text-brandDark">Share Your Meal</h3>
+            <p id="shareSubtitle" class="text-xs font-medium text-neutral-500">Send this pick to friends or family.</p>
+          </div>
+          <button
+            id="closeShareBtn"
+            type="button"
+            class="w-10 h-10 rounded-full bg-white border border-black/10 text-brandDark font-bold text-lg flex items-center justify-center active:scale-95 transition"
+            aria-label="Close Share"
+          >
+            ✕
+          </button>
+        </div>
+
+        <!-- Native System Share (Instagram, TikTok, Snapchat, iMessage, etc.) -->
+        <button
+          id="nativeShareBtn"
+          type="button"
+          class="hidden w-full min-h-[50px] rounded-2xl bg-gradient-to-r from-brandRed to-brandOrange text-white font-display font-bold text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition"
+        >
+          <span>📤</span>
+          <span>Share via Phone (Instagram, iMessage, More)</span>
+        </button>
+
+        <!-- Platform Grid -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <button data-share="whatsapp" class="share-opt min-h-[68px] rounded-2xl bg-white border border-black/10 shadow-card flex flex-col items-center justify-center gap-1 active:scale-95 transition">
+            <span class="text-2xl leading-none">💬</span>
+            <span class="text-xs font-bold text-[#128C7E]">WhatsApp</span>
+          </button>
+          <button data-share="sms" class="share-opt min-h-[68px] rounded-2xl bg-white border border-black/10 shadow-card flex flex-col items-center justify-center gap-1 active:scale-95 transition">
+            <span class="text-2xl leading-none">📱</span>
+            <span class="text-xs font-bold text-brandDark">SMS</span>
+          </button>
+          <button data-share="x" class="share-opt min-h-[68px] rounded-2xl bg-white border border-black/10 shadow-card flex flex-col items-center justify-center gap-1 active:scale-95 transition">
+            <span class="text-2xl leading-none">𝕏</span>
+            <span class="text-xs font-bold text-brandDark">X / Twitter</span>
+          </button>
+          <button data-share="facebook" class="share-opt min-h-[68px] rounded-2xl bg-white border border-black/10 shadow-card flex flex-col items-center justify-center gap-1 active:scale-95 transition">
+            <span class="text-2xl leading-none">📘</span>
+            <span class="text-xs font-bold text-[#1877F2]">Facebook</span>
+          </button>
+          <button data-share="telegram" class="share-opt min-h-[68px] rounded-2xl bg-white border border-black/10 shadow-card flex flex-col items-center justify-center gap-1 active:scale-95 transition">
+            <span class="text-2xl leading-none">✈️</span>
+            <span class="text-xs font-bold text-[#229ED9]">Telegram</span>
+          </button>
+          <button data-share="email" class="share-opt min-h-[68px] rounded-2xl bg-white border border-black/10 shadow-card flex flex-col items-center justify-center gap-1 active:scale-95 transition">
+            <span class="text-2xl leading-none">📧</span>
+            <span class="text-xs font-bold text-brandDark">Email</span>
+          </button>
+        </div>
+
+        <!-- Copy Text / Link -->
+        <button
+          id="copyShareBtn"
+          type="button"
+          class="w-full min-h-[48px] rounded-2xl bg-brandDark text-white font-display font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition"
+        >
+          <span>📋</span>
+          <span>Copy Text &amp; Link</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    // ---------------------------------------------------------
+    // 1. MASSIVELY EXPANDED FOOD DATABASE (60+ Nigerian + Western)
+    // ---------------------------------------------------------
+    const FOODS = [
+      // ==================== BROKE / BREAKFAST ====================
+      { id: 'ng-bb-1', name: 'Pap + Akara', origin: 'Nigerian', money: 'Broke', price_ngn: '₦800 – ₦1,500', price_cad: '$4 – $7', meal: ['Breakfast'], moods: ['Tired', 'Light', 'Sad'], emoji: '🥣', quick_tip: 'Stir corn pap with hot water, pair with crispy fried bean cakes.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Akara and pap near me' },
+      { id: 'ng-bb-2', name: 'Bread + Egg', origin: 'Nigerian', money: 'Broke', price_ngn: '₦1,000 – ₦1,800', price_cad: '$3 – $6', meal: ['Breakfast'], moods: ['Tired', 'Hungry', 'Light'], emoji: '🍞', quick_tip: 'Scramble eggs with onions, pepper, and tomato; serve with soft agege bread.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Nigerian bakery bread near me' },
+      { id: 'ng-bb-3', name: 'Custard + Moi Moi', origin: 'Nigerian', money: 'Broke', price_ngn: '₦1,200 – ₦2,000', price_cad: '$5 – $8', meal: ['Breakfast'], moods: ['Sad', 'Light', 'Tired'], emoji: '🍮', quick_tip: 'Creamy vanilla custard paired with warm steamed bean pudding.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Moi moi near me' },
+      { id: 'ng-bb-4', name: 'Boiled Yam + Palm Oil', origin: 'Nigerian', money: 'Broke', price_ngn: '₦1,000 – ₦1,800', price_cad: '$5 – $8', meal: ['Breakfast'], moods: ['Hungry', 'Tired'], emoji: '🍠', quick_tip: 'Boil yam slices in salted water and dip into peppered red palm oil.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'African grocery yam near me' },
+      { id: 'ng-bb-5', name: 'Garri + Milk & Sugar', origin: 'Nigerian', money: 'Broke', price_ngn: '₦600 – ₦1,200', price_cad: '$2 – $5', meal: ['Breakfast'], moods: ['Tired', 'Light', 'Sad'], emoji: '🥛', quick_tip: 'Cold water, crunchy garri, powdered milk, and a spoon of sugar.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'African grocery store near me' },
+      { id: 'we-bb-1', name: 'Instant Oatmeal + Banana', origin: 'Western', money: 'Broke', price_ngn: '₦1,000 – ₦1,800', price_cad: '$2 – $4', meal: ['Breakfast'], moods: ['Light', 'Tired', 'Sad'], emoji: '🥣', quick_tip: 'Microwave oats with milk or water, top with sliced banana and honey.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Breakfast cafe oatmeal near me' },
+      { id: 'we-bb-2', name: 'Toast + Peanut Butter', origin: 'Western', money: 'Broke', price_ngn: '₦900 – ₦1,500', price_cad: '$2 – $4', meal: ['Breakfast'], moods: ['Tired', 'Light'], emoji: '🥜', quick_tip: 'Spread creamy peanut butter over warm toast; add banana slices if handy.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Cafe toast near me' },
+      { id: 'we-bb-3', name: 'Scrambled Eggs + Toast', origin: 'Western', money: 'Broke', price_ngn: '₦1,200 – ₦2,000', price_cad: '$3 – $6', meal: ['Breakfast'], moods: ['Tired', 'Hungry', 'Light'], emoji: '🍳', quick_tip: 'Whisk 2–3 eggs with butter and salt on low heat, serve with buttered toast.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Diner eggs and toast near me' },
+      { id: 'we-bb-4', name: 'Cereal + Milk', origin: 'Western', money: 'Broke', price_ngn: '₦1,000 – ₦1,800', price_cad: '$2 – $4', meal: ['Breakfast'], moods: ['Tired', 'Light', 'Sad'], emoji: '🥣', quick_tip: 'Pour your favorite crunchy cereal into a bowl with ice-cold milk.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Grocery store near me' },
+      { id: 'we-bb-5', name: 'Bagel + Cream Cheese', origin: 'Western', money: 'Broke', price_ngn: '₦1,200 – ₦2,000', price_cad: '$3 – $5', meal: ['Breakfast'], moods: ['Light', 'Tired', 'Happy'], emoji: '🥯', quick_tip: 'Toast a plain or everything bagel and spread thick with cream cheese.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Bagel shop near me' },
+
+      // ==================== BROKE / LUNCH ====================
+      { id: 'ng-bl-1', name: 'Indomie + Egg', origin: 'Nigerian', money: 'Broke', price_ngn: '₦1,200 – ₦2,000', price_cad: '$3 – $5', meal: ['Lunch', 'Dinner'], moods: ['Tired', 'Hungry', 'Sad'], emoji: '🍜', quick_tip: 'Cook instant noodles with pepper, onions, and a fried or boiled egg.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Indomie spot near me' },
+      { id: 'ng-bl-2', name: 'Fried Yam', origin: 'Nigerian', money: 'Broke', price_ngn: '₦1,000 – ₦1,800', price_cad: '$5 – $8', meal: ['Lunch'], moods: ['Hungry', 'Happy', 'Tired'], emoji: '🍟', quick_tip: 'Slice yam into thick chips, soak briefly in salted water, and fry golden.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Fried yam near me' },
+      { id: 'ng-bl-3', name: 'Beans + Plantain', origin: 'Nigerian', money: 'Broke', price_ngn: '₦1,500 – ₦2,500', price_cad: '$6 – $10', meal: ['Lunch', 'Dinner'], moods: ['Hungry', 'Sad'], emoji: '🫘', quick_tip: 'Soft-cooked beans with palm oil stew paired with sweet fried dodo.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Beans and plantain near me' },
+      { id: 'ng-bl-4', name: 'Garri + Groundnut/Sugar', origin: 'Nigerian', money: 'Broke', price_ngn: '₦500 – ₦1,000', price_cad: '$2 – $4', meal: ['Lunch'], moods: ['Tired', 'Light'], emoji: '🥤', quick_tip: 'Cold water, crunchy garri, roasted groundnuts, and a touch of sugar.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'African grocery store near me' },
+      { id: 'ng-bl-5', name: 'Bread + Akara', origin: 'Nigerian', money: 'Broke', price_ngn: '₦900 – ₦1,600', price_cad: '$4 – $7', meal: ['Lunch', 'Breakfast'], moods: ['Hungry', 'Happy', 'Tired'], emoji: '🥪', quick_tip: 'Stuff soft agege bread with freshly fried akara and a dash of pepper.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Akara near me' },
+      { id: 'we-bl-1', name: 'Instant Ramen + Egg', origin: 'Western', money: 'Broke', price_ngn: '₦1,200 – ₦2,000', price_cad: '$2 – $5', meal: ['Lunch', 'Dinner'], moods: ['Tired', 'Sad', 'Hungry'], emoji: '🍜', quick_tip: 'Boil ramen broth with a soft-boiled egg and chopped green onions.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Ramen near me' },
+      { id: 'we-bl-2', name: 'Grilled Cheese Sandwich', origin: 'Western', money: 'Broke', price_ngn: '₦1,500 – ₦2,500', price_cad: '$3 – $6', meal: ['Lunch', 'Dinner'], moods: ['Sad', 'Tired', 'Light'], emoji: '🧀', quick_tip: 'Butter two slices of bread, melt cheddar cheese inside on a warm pan.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Grilled cheese near me' },
+      { id: 'we-bl-3', name: 'Boxed Mac & Cheese', origin: 'Western', money: 'Broke', price_ngn: '₦1,600 – ₦2,500', price_cad: '$2 – $5', meal: ['Lunch', 'Dinner'], moods: ['Sad', 'Happy', 'Hungry'], emoji: '🧀', quick_tip: 'Boil elbow macaroni, mix with butter, milk, and the cheese packet.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Mac and cheese near me' },
+      { id: 'we-bl-4', name: 'PB&J Sandwich', origin: 'Western', money: 'Broke', price_ngn: '₦900 – ₦1,500', price_cad: '$2 – $4', meal: ['Lunch'], moods: ['Tired', 'Light', 'Sad'], emoji: '🥪', quick_tip: 'Classic peanut butter and strawberry jam on soft sandwich bread.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Sandwich shop near me' },
+      { id: 'we-bl-5', name: 'Tuna Salad Wrap', origin: 'Western', money: 'Broke', price_ngn: '₦1,500 – ₦2,400', price_cad: '$4 – $6', meal: ['Lunch'], moods: ['Light', 'Tired'], emoji: '🌯', quick_tip: 'Mix canned tuna with mayo, salt, pepper, and roll in a tortilla wrap.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Tuna wrap near me' },
+
+      // ==================== BROKE / DINNER ====================
+      { id: 'ng-bdn-1', name: 'Rice + Small Stew', origin: 'Nigerian', money: 'Broke', price_ngn: '₦1,500 – ₦2,200', price_cad: '$6 – $9', meal: ['Dinner', 'Lunch'], moods: ['Hungry', 'Tired'], emoji: '🍚', quick_tip: 'Fluffy white rice topped with quick tomato-pepper stew.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Nigerian rice and stew near me' },
+      { id: 'ng-bdn-2', name: 'Yam Porridge (Asaro)', origin: 'Nigerian', money: 'Broke', price_ngn: '₦1,500 – ₦2,500', price_cad: '$7 – $11', meal: ['Dinner'], moods: ['Sad', 'Hungry'], emoji: '🥘', quick_tip: 'Simmer cubed yam in blended pepper, onions, palm oil, and crayfish.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Asaro yam porridge near me' },
+      { id: 'ng-bdn-3', name: 'Eba + Okro Soup', origin: 'Nigerian', money: 'Broke', price_ngn: '₦1,500 – ₦2,500', price_cad: '$7 – $12', meal: ['Dinner', 'Lunch'], moods: ['Hungry', 'Sad'], emoji: '🍲', quick_tip: 'Quick garri eba paired with chopped okro soup, palm oil, and seasoning.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Eba and okro soup near me' },
+      { id: 'ng-bdn-4', name: 'Spaghetti Jollof', origin: 'Nigerian', money: 'Broke', price_ngn: '₦1,500 – ₦2,300', price_cad: '$5 – $8', meal: ['Dinner', 'Lunch'], moods: ['Hungry', 'Happy', 'Tired'], emoji: '🍝', quick_tip: 'Simmer spaghetti directly in tomato paste, pepper, onions, and seasoning.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Nigerian jollof spaghetti near me' },
+      { id: 'ng-bdn-5', name: 'Boiled Plantain + Stew', origin: 'Nigerian', money: 'Broke', price_ngn: '₦1,400 – ₦2,200', price_cad: '$5 – $8', meal: ['Dinner'], moods: ['Tired', 'Light', 'Sad'], emoji: '🍌', quick_tip: 'Soft boiled ripe or unripe plantain topped with warm tomato stew.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Plantain and stew near me' },
+      { id: 'ng-bdn-6', name: 'Beans + Bread', origin: 'Nigerian', money: 'Broke', price_ngn: '₦1,200 – ₦2,000', price_cad: '$5 – $8', meal: ['Dinner', 'Lunch'], moods: ['Hungry', 'Tired'], emoji: '🫘', quick_tip: 'Stewed honey beans served with soft slices of sweet bread.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Beans and bread near me' },
+      { id: 'we-bdn-1', name: 'Buttered Pasta + Cheese', origin: 'Western', money: 'Broke', price_ngn: '₦1,500 – ₦2,200', price_cad: '$3 – $5', meal: ['Dinner'], moods: ['Tired', 'Sad', 'Light'], emoji: '🍝', quick_tip: 'Toss hot pasta with butter, garlic powder, black pepper, and parmesan.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Pasta near me' },
+      { id: 'we-bdn-2', name: 'Rice + Veggies + Egg', origin: 'Western', money: 'Broke', price_ngn: '₦1,500 – ₦2,200', price_cad: '$3 – $6', meal: ['Dinner', 'Lunch'], moods: ['Hungry', 'Tired', 'Light'], emoji: '🍚', quick_tip: 'Stir-fry leftover rice with frozen peas/carrots, soy sauce, and a scrambled egg.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Fried rice near me' },
+      { id: 'we-bdn-3', name: 'Cheese & Bean Quesadilla', origin: 'Western', money: 'Broke', price_ngn: '₦1,600 – ₦2,400', price_cad: '$4 – $7', meal: ['Dinner', 'Lunch'], moods: ['Tired', 'Hungry', 'Light'], emoji: '🌮', quick_tip: 'Toast a folded tortilla stuffed with shredded cheese and canned black beans.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Quesadilla near me' },
+      { id: 'we-bdn-4', name: 'Potato Soup + Toast', origin: 'Western', money: 'Broke', price_ngn: '₦1,400 – ₦2,200', price_cad: '$4 – $6', meal: ['Dinner'], moods: ['Sad', 'Tired', 'Light'], emoji: '🥣', quick_tip: 'Simmer diced potatoes with broth, milk, and butter; dip crunchy toast.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Soup and bread cafe near me' },
+      { id: 'we-bdn-5', name: 'Baked Potato + Butter', origin: 'Western', money: 'Broke', price_ngn: '₦1,200 – ₦2,000', price_cad: '$3 – $5', meal: ['Dinner'], moods: ['Tired', 'Sad', 'Light'], emoji: '🥔', quick_tip: 'Microwave or bake a russet potato, fluff the inside with butter and salt.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Baked potato near me' },
+
+      // ==================== NORMAL / BREAKFAST ====================
+      { id: 'ng-nb-1', name: 'Yam + Egg Sauce', origin: 'Nigerian', money: 'Normal', price_ngn: '₦2,500 – ₦4,000', price_cad: '$10 – $15', meal: ['Breakfast'], moods: ['Hungry', 'Happy'], emoji: '🍳', quick_tip: 'Boil yam slices and serve with spicy tomato-onion scrambled egg sauce.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Nigerian breakfast yam and egg near me' },
+      { id: 'ng-nb-2', name: 'Plantain + Fried Egg', origin: 'Nigerian', money: 'Normal', price_ngn: '₦2,500 – ₦4,000', price_cad: '$9 – $14', meal: ['Breakfast'], moods: ['Happy', 'Tired', 'Light'], emoji: '🍌', quick_tip: 'Fry ripe plantain discs until caramelized, pair with peppered fried eggs.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Fried plantain near me' },
+      { id: 'ng-nb-3', name: 'Akara + Bread + Pap', origin: 'Nigerian', money: 'Normal', price_ngn: '₦2,000 – ₦3,500', price_cad: '$9 – $14', meal: ['Breakfast'], moods: ['Hungry', 'Happy', 'Sad'], emoji: '🥣', quick_tip: 'The classic Nigerian trio: crispy akara, soft bread, and warm milky pap.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Nigerian breakfast near me' },
+      { id: 'ng-nb-4', name: 'Tea + Buttered Bread + Sardine', origin: 'Nigerian', money: 'Normal', price_ngn: '₦2,200 – ₦3,500', price_cad: '$8 – $12', meal: ['Breakfast'], moods: ['Tired', 'Light', 'Sad'], emoji: '☕', quick_tip: 'Hot Milo or tea alongside buttered bread and spiced sardine mash.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Bakery and cafe near me' },
+      { id: 'ng-nb-5', name: 'Agege Bread + Ewa Agoyin', origin: 'Nigerian', money: 'Normal', price_ngn: '₦2,500 – ₦4,000', price_cad: '$10 – $15', meal: ['Breakfast', 'Lunch'], moods: ['Hungry', 'Happy'], emoji: '🫘', quick_tip: 'Mashed soft beans drenched in spicy dark palm oil sauce with agege bread.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Ewa agoyin near me' },
+      { id: 'we-nb-1', name: 'Pancakes + Syrup + Egg', origin: 'Western', money: 'Normal', price_ngn: '₦3,500 – ₦5,500', price_cad: '$12 – $17', meal: ['Breakfast'], moods: ['Happy', 'Sad', 'Hungry'], emoji: '🥞', quick_tip: 'Fluffy buttermilk stack with butter, maple syrup, and eggs on the side.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Pancake breakfast near me' },
+      { id: 'we-nb-2', name: 'Bacon & Egg Bagel', origin: 'Western', money: 'Normal', price_ngn: '₦3,500 – ₦5,000', price_cad: '$10 – $14', meal: ['Breakfast'], moods: ['Hungry', 'Tired', 'Happy'], emoji: '🥯', quick_tip: 'Crispy bacon, fried egg, and melted cheddar stacked inside a toasted bagel.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Breakfast bagel near me' },
+      { id: 'we-nb-3', name: 'French Toast', origin: 'Western', money: 'Normal', price_ngn: '₦3,000 – ₦5,000', price_cad: '$11 – $16', meal: ['Breakfast'], moods: ['Happy', 'Sad', 'Light'], emoji: '🍞', quick_tip: 'Dip thick bread in cinnamon-egg batter, pan-fry, and dust with icing sugar.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'French toast brunch near me' },
+      { id: 'we-nb-4', name: 'Avocado Toast + Fried Egg', origin: 'Western', money: 'Normal', price_ngn: '₦3,500 – ₦5,500', price_cad: '$11 – $16', meal: ['Breakfast'], moods: ['Light', 'Happy'], emoji: '🥑', quick_tip: 'Mash ripe avocado with lemon and chili flakes on sourdough, top with egg.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Avocado toast cafe near me' },
+      { id: 'we-nb-5', name: 'Breakfast Burrito', origin: 'Western', money: 'Normal', price_ngn: '₦3,500 – ₦5,500', price_cad: '$11 – $16', meal: ['Breakfast'], moods: ['Hungry', 'Tired'], emoji: '🌯', quick_tip: 'Wrap scrambled eggs, hash browns, cheese, salsa, and sausage in a tortilla.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Breakfast burrito near me' },
+
+      // ==================== NORMAL / LUNCH ====================
+      { id: 'ng-nl-1', name: 'Jollof Rice + Chicken', origin: 'Nigerian', money: 'Normal', price_ngn: '₦3,500 – ₦5,500', price_cad: '$15 – $22', meal: ['Lunch', 'Dinner'], moods: ['Hungry', 'Happy', 'Sad'], emoji: '🍛', quick_tip: 'Smoky tomato-pepper party rice paired with grilled or fried chicken.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Jollof rice restaurant near me' },
+      { id: 'ng-nl-2', name: 'Nigerian Fried Rice', origin: 'Nigerian', money: 'Normal', price_ngn: '₦3,500 – ₦5,500', price_cad: '$15 – $22', meal: ['Lunch', 'Dinner'], moods: ['Happy', 'Hungry'], emoji: '🍚', quick_tip: 'Stir-fry rice in chicken stock with carrots, peas, sweet corn, and liver.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Nigerian fried rice near me' },
+      { id: 'ng-nl-3', name: 'Ofada Rice + Ayamase', origin: 'Nigerian', money: 'Normal', price_ngn: '₦4,000 – ₦6,000', price_cad: '$16 – $24', meal: ['Lunch', 'Dinner'], moods: ['Hungry', 'Happy'], emoji: '🍲', quick_tip: 'Aromatic local rice served with green pepper designer stew and boiled egg.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Ofada rice ayamase near me' },
+      { id: 'ng-nl-4', name: 'Amala + Ewedu', origin: 'Nigerian', money: 'Normal', price_ngn: '₦3,000 – ₦5,000', price_cad: '$15 – $22', meal: ['Lunch', 'Dinner'], moods: ['Hungry', 'Sad'], emoji: '🥣', quick_tip: 'Hot yam flour swallow with slippery ewedu, gbegiri, and assorted meat.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Amala and ewedu near me' },
+      { id: 'ng-nl-5', name: 'Shawarma', origin: 'Nigerian', money: 'Normal', price_ngn: '₦3,000 – ₦4,800', price_cad: '$11 – $16', meal: ['Lunch', 'Dinner'], moods: ['Tired', 'Happy', 'Hungry'], emoji: '🌯', quick_tip: 'Spiced grilled chicken, creamy mayo-ketchup sauce, cabbage, and sausage wrap.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Shawarma near me' },
+      { id: 'we-nl-1', name: 'Burger + Fries', origin: 'Western', money: 'Normal', price_ngn: '₦4,500 – ₦7,000', price_cad: '$13 – $19', meal: ['Lunch', 'Dinner'], moods: ['Hungry', 'Happy', 'Tired'], emoji: '🍔', quick_tip: 'Juicy seared beef patty with melted cheese, lettuce, and crispy fries.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Burger and fries near me' },
+      { id: 'we-nl-2', name: 'Small Pizza', origin: 'Western', money: 'Normal', price_ngn: '₦5,000 – ₦7,500', price_cad: '$12 – $18', meal: ['Lunch', 'Dinner'], moods: ['Tired', 'Happy', 'Sad'], emoji: '🍕', quick_tip: 'Grab a personal pepperoni or margherita pie with extra chili flakes.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Pizza near me' },
+      { id: 'we-nl-3', name: 'Chicken Caesar Wrap', origin: 'Western', money: 'Normal', price_ngn: '₦3,500 – ₦5,500', price_cad: '$11 – $16', meal: ['Lunch'], moods: ['Light', 'Tired'], emoji: '🌯', quick_tip: 'Wrap grilled chicken, crisp romaine, parmesan, and Caesar dressing in a tortilla.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Chicken Caesar wrap near me' },
+      { id: 'we-nl-4', name: 'Club Sandwich + Chips', origin: 'Western', money: 'Normal', price_ngn: '₦3,500 – ₦5,500', price_cad: '$12 – $17', meal: ['Lunch'], moods: ['Hungry', 'Light', 'Tired'], emoji: '🥪', quick_tip: 'Triple-decker toasted sandwich with chicken, bacon, lettuce, tomato, and mayo.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Club sandwich near me' },
+      { id: 'we-nl-5', name: 'Loaded Burrito Bowl', origin: 'Western', money: 'Normal', price_ngn: '₦4,500 – ₦6,500', price_cad: '$13 – $18', meal: ['Lunch', 'Dinner'], moods: ['Hungry', 'Happy', 'Light'], emoji: '🥗', quick_tip: 'Cilantro-lime rice, grilled chicken, black beans, corn, salsa, and guac.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Burrito bowl near me' },
+
+      // ==================== NORMAL / DINNER ====================
+      { id: 'ng-nd-1', name: 'Pounded Yam + Egusi', origin: 'Nigerian', money: 'Normal', price_ngn: '₦4,000 – ₦6,500', price_cad: '$17 – $25', meal: ['Dinner', 'Lunch'], moods: ['Hungry', 'Happy', 'Sad'], emoji: '🍲', quick_tip: 'Rich melon seed soup with spinach and beef paired with smooth pounded yam.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Pounded yam and egusi near me' },
+      { id: 'ng-nd-2', name: 'Fried Rice + Coleslaw', origin: 'Nigerian', money: 'Normal', price_ngn: '₦3,800 – ₦5,800', price_cad: '$15 – $22', meal: ['Dinner', 'Lunch'], moods: ['Happy', 'Hungry'], emoji: '🥗', quick_tip: 'Golden seasoned fried rice paired with chilled creamy cabbage coleslaw.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Nigerian fried rice near me' },
+      { id: 'ng-nd-3', name: 'Tuwo Shinkafa + Miyan Kuka', origin: 'Nigerian', money: 'Normal', price_ngn: '₦3,500 – ₦5,500', price_cad: '$16 – $23', meal: ['Dinner'], moods: ['Hungry', 'Sad'], emoji: '🥣', quick_tip: 'Soft Northern rice swallow paired with rich baobab leaf soup and beef.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Tuwo shinkafa near me' },
+      { id: 'ng-nd-4', name: 'Spaghetti Stir-Fry + Chicken', origin: 'Nigerian', money: 'Normal', price_ngn: '₦3,500 – ₦5,000', price_cad: '$13 – $19', meal: ['Dinner', 'Lunch'], moods: ['Tired', 'Happy', 'Hungry'], emoji: '🍝', quick_tip: 'Toss cooked spaghetti with soy sauce, bell peppers, curry, and chicken strips.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Stir fry spaghetti near me' },
+      { id: 'we-nd-1', name: 'Spaghetti & Meatballs', origin: 'Western', money: 'Normal', price_ngn: '₦4,000 – ₦6,500', price_cad: '$14 – $20', meal: ['Dinner'], moods: ['Hungry', 'Sad', 'Happy'], emoji: '🍝', quick_tip: 'Simmer seasoned meatballs in marinara sauce over al dente spaghetti.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Spaghetti and meatballs near me' },
+      { id: 'we-nd-2', name: 'Chicken Alfredo Pasta', origin: 'Western', money: 'Normal', price_ngn: '₦4,500 – ₦7,000', price_cad: '$15 – $22', meal: ['Dinner'], moods: ['Sad', 'Happy', 'Hungry'], emoji: '🍝', quick_tip: 'Creamy garlic-parmesan sauce tossed with fettuccine and pan-seared chicken.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Chicken Alfredo near me' },
+      { id: 'we-nd-3', name: 'Chicken Stir-Fry Rice', origin: 'Western', money: 'Normal', price_ngn: '₦4,000 – ₦6,000', price_cad: '$13 – $19', meal: ['Dinner', 'Lunch'], moods: ['Tired', 'Hungry', 'Light'], emoji: '🍚', quick_tip: 'Quick wok-tossed chicken, broccoli, carrots, garlic, and steamed rice.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Chicken stir fry near me' },
+      { id: 'we-nd-4', name: 'Baked Chicken + Mashed Potatoes', origin: 'Western', money: 'Normal', price_ngn: '₦4,500 – ₦6,800', price_cad: '$15 – $21', meal: ['Dinner'], moods: ['Sad', 'Hungry'], emoji: '🍗', quick_tip: 'Herb-roasted chicken breast served with buttery garlic mashed potatoes.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Roast chicken dinner near me' },
+      { id: 'we-nd-5', name: 'Teriyaki Chicken Bowl', origin: 'Western', money: 'Normal', price_ngn: '₦4,200 – ₦6,500', price_cad: '$13 – $19', meal: ['Dinner', 'Lunch'], moods: ['Happy', 'Hungry', 'Light'], emoji: '🍱', quick_tip: 'Glazed sweet-soy chicken over jasmine rice with steamed broccoli.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Teriyaki chicken bowl near me' },
+
+      // ==================== BIG DAY / BREAKFAST ====================
+      { id: 'ng-bdb-1', name: 'Loaded Nigerian Breakfast Platter', origin: 'Nigerian', money: 'Big Day', price_ngn: '₦12,000 – ₦20,000', price_cad: '$28 – $40', meal: ['Breakfast'], moods: ['Happy', 'Hungry'], emoji: '🍽️', quick_tip: 'Yam, sweet plantain, akara, spicy egg sauce, suya strips, and hot pap.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Nigerian brunch platter near me' },
+      { id: 'ng-bdb-2', name: 'Peppered Snail + Toast', origin: 'Nigerian', money: 'Big Day', price_ngn: '₦10,000 – ₦16,000', price_cad: '$24 – $35', meal: ['Breakfast'], moods: ['Happy', 'Light'], emoji: '🐚', quick_tip: 'Spicy sautéed giant snails with bell peppers served alongside buttered toast.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Peppered snail near me' },
+      { id: 'ng-bdb-3', name: 'Suya Omelette + Plantain', origin: 'Nigerian', money: 'Big Day', price_ngn: '₦9,000 – ₦15,000', price_cad: '$20 – $30', meal: ['Breakfast'], moods: ['Happy', 'Hungry'], emoji: '🍳', quick_tip: 'Fluffy cheese omelette loaded with smoky beef suya, paired with sweet dodo.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Suya brunch near me' },
+      { id: 'we-bdb-1', name: 'Full English Breakfast', origin: 'Western', money: 'Big Day', price_ngn: '₦12,000 – ₦19,000', price_cad: '$22 – $32', meal: ['Breakfast'], moods: ['Hungry', 'Happy'], emoji: '🥓', quick_tip: 'Eggs, crispy bacon, sausages, baked beans, grilled tomatoes, and toast.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Full English breakfast near me' },
+      { id: 'we-bdb-2', name: 'Chicken & Waffles', origin: 'Western', money: 'Big Day', price_ngn: '₦10,000 – ₦16,000', price_cad: '$20 – $30', meal: ['Breakfast', 'Lunch'], moods: ['Happy', 'Hungry'], emoji: '🧇', quick_tip: 'Crispy buttermilk fried chicken over Belgian waffles with hot honey syrup.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Chicken and waffles near me' },
+      { id: 'we-bdb-3', name: 'Steak & Eggs', origin: 'Western', money: 'Big Day', price_ngn: '₦15,000 – ₦24,000', price_cad: '$26 – $38', meal: ['Breakfast'], moods: ['Hungry', 'Happy'], emoji: '🥩', quick_tip: 'Seared sirloin steak paired with sunny-side-up eggs and crispy home fries.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Steak and eggs brunch near me' },
+      { id: 'we-bdb-4', name: 'Smoked Salmon Eggs Benedict', origin: 'Western', money: 'Big Day', price_ngn: '₦12,000 – ₦18,000', price_cad: '$20 – $28', meal: ['Breakfast'], moods: ['Happy', 'Light'], emoji: '🥯', quick_tip: 'Poached eggs and silky hollandaise over smoked salmon on an English muffin.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Eggs benedict brunch near me' },
+      { id: 'we-bdb-5', name: 'Pancake Tower + Bacon', origin: 'Western', money: 'Big Day', price_ngn: '₦9,000 – ₦14,000', price_cad: '$18 – $26', meal: ['Breakfast'], moods: ['Happy', 'Sad', 'Hungry'], emoji: '🥞', quick_tip: 'Tall stack of berry-topped pancakes dripping with syrup and crispy bacon.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Gourmet pancakes near me' },
+
+      // ==================== BIG DAY / LUNCH ====================
+      { id: 'ng-bdl-1', name: 'Grilled Fish + Bole', origin: 'Nigerian', money: 'Big Day', price_ngn: '₦10,000 – ₦18,000', price_cad: '$25 – $38', meal: ['Lunch', 'Dinner'], moods: ['Happy', 'Hungry'], emoji: '🐟', quick_tip: 'Whole spiced grilled tilapia/croaker paired with roasted plantain & sauce.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Grilled fish and bole near me' },
+      { id: 'ng-bdl-2', name: 'Asun + Chips', origin: 'Nigerian', money: 'Big Day', price_ngn: '₦10,000 – ₦16,000', price_cad: '$24 – $34', meal: ['Lunch', 'Dinner'], moods: ['Happy', 'Hungry'], emoji: '🔥', quick_tip: 'Smoky spicy diced goat meat served with golden yam or potato chips.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Asun near me' },
+      { id: 'ng-bdl-3', name: 'Seafood Okro + Swallow', origin: 'Nigerian', money: 'Big Day', price_ngn: '₦14,000 – ₦22,000', price_cad: '$28 – $42', meal: ['Lunch', 'Dinner'], moods: ['Happy', 'Hungry'], emoji: '🦐', quick_tip: 'Fresh prawns, calamari, and fish simmered in rich okro soup with swallow.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Seafood okro near me' },
+      { id: 'ng-bdl-4', name: 'Peppered Chicken + Fried Rice', origin: 'Nigerian', money: 'Big Day', price_ngn: '₦9,000 – ₦15,000', price_cad: '$22 – $32', meal: ['Lunch', 'Dinner'], moods: ['Happy', 'Hungry'], emoji: '🍗', quick_tip: 'Glazed spicy grilled chicken quarters with loaded fried rice and coleslaw.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Peppered chicken and fried rice near me' },
+      { id: 'we-bdl-1', name: 'Big Loaded Pizza', origin: 'Western', money: 'Big Day', price_ngn: '₦12,000 – ₦20,000', price_cad: '$24 – $36', meal: ['Lunch', 'Dinner'], moods: ['Happy', 'Hungry', 'Sad'], emoji: '🍕', quick_tip: 'Large stone-baked pie stacked with toppings, garlic dip, and wings.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Gourmet pizza near me' },
+      { id: 'we-bdl-2', name: 'Sushi Platter', origin: 'Western', money: 'Big Day', price_ngn: '₦18,000 – ₦30,000', price_cad: '$28 – $48', meal: ['Lunch', 'Dinner'], moods: ['Happy', 'Light'], emoji: '🍣', quick_tip: 'Assorted salmon, tuna, and dragon rolls with soy sauce, ginger, and wasabi.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Sushi restaurant near me' },
+      { id: 'we-bdl-3', name: 'Grilled Chicken + Loaded Fries', origin: 'Western', money: 'Big Day', price_ngn: '₦10,000 – ₦16,000', price_cad: '$22 – $30', meal: ['Lunch', 'Dinner'], moods: ['Happy', 'Hungry'], emoji: '🍟', quick_tip: 'Flame-grilled peri-peri chicken paired with cheese-and-bacon loaded fries.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Grilled chicken loaded fries near me' },
+      { id: 'we-bdl-4', name: 'Gourmet Burger + Milkshake', origin: 'Western', money: 'Big Day', price_ngn: '₦11,000 – ₦17,000', price_cad: '$22 – $32', meal: ['Lunch', 'Dinner'], moods: ['Happy', 'Hungry', 'Sad'], emoji: '🍔', quick_tip: 'Double smash burger with truffle fries and a thick vanilla or Oreo shake.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Gourmet burger and milkshake near me' },
+      { id: 'we-bdl-5', name: 'Shrimp Tacos', origin: 'Western', money: 'Big Day', price_ngn: '₦11,000 – ₦16,000', price_cad: '$22 – $30', meal: ['Lunch'], moods: ['Happy', 'Light'], emoji: '🌮', quick_tip: 'Chargrilled lime shrimp with crunchy slaw, avocado crema, and cilantro.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Shrimp tacos near me' },
+
+      // ==================== BIG DAY / DINNER ====================
+      { id: 'ng-bdd-1', name: 'Asun + Pepper Soup', origin: 'Nigerian', money: 'Big Day', price_ngn: '₦10,000 – ₦16,000', price_cad: '$24 – $35', meal: ['Dinner'], moods: ['Happy', 'Sad'], emoji: '🔥', quick_tip: 'Smoky spicy grilled goat meat served alongside aromatic hot pepper soup.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Asun and pepper soup near me' },
+      { id: 'ng-bdd-2', name: 'Seafood Rice', origin: 'Nigerian', money: 'Big Day', price_ngn: '₦14,000 – ₦22,000', price_cad: '$28 – $40', meal: ['Dinner', 'Lunch'], moods: ['Happy', 'Hungry'], emoji: '🦞', quick_tip: 'Fragrant seasoned rice loaded with shrimp, calamari, and bell peppers.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Seafood rice near me' },
+      { id: 'ng-bdd-3', name: 'Goat Meat Pepper Soup + Rice', origin: 'Nigerian', money: 'Big Day', price_ngn: '₦10,000 – ₦16,000', price_cad: '$22 – $34', meal: ['Dinner'], moods: ['Sad', 'Hungry', 'Happy'], emoji: '🍲', quick_tip: 'Steaming herbal Nigerian goat meat pepper soup with fluffy white rice.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Goat meat pepper soup near me' },
+      { id: 'we-bdd-1', name: 'Ribeye Steak + Sides', origin: 'Western', money: 'Big Day', price_ngn: '₦20,000 – ₦35,000', price_cad: '$35 – $58', meal: ['Dinner'], moods: ['Happy', 'Hungry'], emoji: '🥩', quick_tip: 'Butter-basted rosemary ribeye steak with garlic fries or mashed potatoes.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Steakhouse near me' },
+      { id: 'we-bdd-2', name: 'Braised Lamb Chops + Mash', origin: 'Western', money: 'Big Day', price_ngn: '₦22,000 – ₦36,000', price_cad: '$36 – $55', meal: ['Dinner'], moods: ['Happy', 'Hungry'], emoji: '🍖', quick_tip: 'Herb-crusted tender lamb chops over silky mashed potatoes and jus.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Lamb chops restaurant near me' },
+      { id: 'we-bdd-3', name: 'Salmon Fillet + Asparagus', origin: 'Western', money: 'Big Day', price_ngn: '₦16,000 – ₦26,000', price_cad: '$28 – $42', meal: ['Dinner'], moods: ['Light', 'Happy'], emoji: '🐟', quick_tip: 'Pan-seared lemon butter salmon fillet with roasted green asparagus.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Grilled salmon restaurant near me' },
+      { id: 'we-bdd-4', name: 'Lobster Mac & Cheese', origin: 'Western', money: 'Big Day', price_ngn: '₦20,000 – ₦34,000', price_cad: '$32 – $48', meal: ['Dinner'], moods: ['Happy', 'Sad', 'Hungry'], emoji: '🦞', quick_tip: 'Creamy baked cheddar-gruyere macaroni folded with buttery lobster chunks.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Lobster mac and cheese near me' },
+      { id: 'we-bdd-5', name: 'Surf & Turf Platter', origin: 'Western', money: 'Big Day', price_ngn: '₦28,000 – ₦45,000', price_cad: '$45 – $70', meal: ['Dinner'], moods: ['Happy', 'Hungry'], emoji: '🍤', quick_tip: 'Chargrilled steak paired with garlic butter shrimp or lobster tail.', ng_apps: ['Chowdeck', 'Glovo', 'FoodCourt'], west_apps: ['Uber Eats', 'DoorDash', 'Skip'], maps_query: 'Surf and turf steakhouse near me' },
+    ];
+
+    // Vibrant wheel slice colors matching brand palette
+    const SLICE_COLORS = ['#E63946', '#F77F00', '#FCBF49', '#FF9F1C', '#D62828', '#F4A261', '#E76F51', '#FFD166'];
+
+    // ---------------------------------------------------------
+    // 2. APPLICATION STATE & SAFE LOCALSTORAGE
+    // ---------------------------------------------------------
+    const STORAGE_KEY = 'spin_and_eat_v1';
+    const DEFAULT_STATE = {
+      cuisine: 'All',
+      meal: 'All',
+      money: 'Normal',
+      mood: null,
+      region: 'CA', // 'CA' ($ North America) | 'NG' (₦ Nigeria)
+      soundEnabled: true,
+      noRepeat: false,
+      favorites: [],
+      history: [],
+    };
+
+    function loadState() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...DEFAULT_STATE };
+        const parsed = JSON.parse(raw);
+        return {
+          ...DEFAULT_STATE,
+          ...parsed,
+          favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
+          history: Array.isArray(parsed.history) ? parsed.history : [],
+        };
+      } catch (err) {
+        console.warn('localStorage unavailable, using in-memory state.', err);
+        return { ...DEFAULT_STATE };
+      }
+    }
+
+    function saveState() {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.warn('Could not persist state to localStorage.', err);
+      }
+    }
+
+    const state = loadState();
+    let currentPool = [];
+    let currentRotation = 0;
+    let isSpinning = false;
+    let activeResultFood = null;
+    let lastPickedId = null;
+
+    // ---------------------------------------------------------
+    // 3. WEB AUDIO SOUND EFFECTS (Zero external files)
+    // ---------------------------------------------------------
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (err) {
+        // Audio optional
+      }
+      return audioCtx;
+    }
+
+    function playTickSound() {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + 0.035);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.045);
+      } catch (err) {}
+    }
+
+    function playWinChime() {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          const start = ctx.currentTime + i * 0.09;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.14, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.36);
+        });
+      } catch (err) {}
+    }
+
+    // ---------------------------------------------------------
+    // 4. CONFETTI BURST OVERLAY
+    // ---------------------------------------------------------
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const confettiCtx = confettiCanvas.getContext('2d');
+    let confettiPieces = [];
+    let confettiAnimId = null;
+
+    function fireConfetti() {
+      try {
+        const w = (confettiCanvas.width = window.innerWidth);
+        const h = (confettiCanvas.height = window.innerHeight);
+        const colors = ['#E63946', '#F77F00', '#FCBF49', '#25D366', '#FFFFFF', '#FFD166'];
+        confettiPieces = Array.from({ length: 85 }, () => ({
+          x: w / 2 + (Math.random() - 0.5) * 120,
+          y: h * 0.35,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -Math.random() * 14 - 4,
+          size: Math.random() * 7 + 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rotation: Math.random() * 360,
+          vRot: (Math.random() - 0.5) * 12,
+          life: 1,
+        }));
+
+        if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+
+        function step() {
+          confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+          confettiPieces.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.35;
+            p.rotation += p.vRot;
+            p.life -= 0.012;
+
+            confettiCtx.save();
+            confettiCtx.translate(p.x, p.y);
+            confettiCtx.rotate((p.rotation * Math.PI) / 180);
+            confettiCtx.globalAlpha = Math.max(0, p.life);
+            confettiCtx.fillStyle = p.color;
+            confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            confettiCtx.restore();
+          });
+
+          confettiPieces = confettiPieces.filter(p => p.life > 0 && p.y < h + 20);
+          if (confettiPieces.length > 0) {
+            confettiAnimId = requestAnimationFrame(step);
+          } else {
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+          }
+        }
+
+        confettiAnimId = requestAnimationFrame(step);
+      } catch (err) {}
+    }
+
+    // ---------------------------------------------------------
+    // 5. FILTERING, SHUFFLING & EMPTY-FALLBACK LOGIC
+    // ---------------------------------------------------------
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function computeFoodPool(excludeId = null) {
+      const notice = document.getElementById('fallbackNotice');
+      const noticeText = document.getElementById('fallbackText');
+      let fallbackUsed = null;
+
+      const recentIds = state.noRepeat ? state.history.slice(0, 5).map(h => h.id) : [];
+
+      const applyFilters = ({ useMood, useMeal, useNoRepeat }) => {
+        return FOODS.filter(item => {
+          if (excludeId && item.id === excludeId) return false;
+          if (state.cuisine !== 'All' && item.origin !== state.cuisine) return false;
+          if (item.money !== state.money) return false;
+          if (useMeal && state.meal !== 'All' && !item.meal.includes(state.meal)) return false;
+          if (useMood && state.mood && !item.moods.includes(state.mood)) return false;
+          if (useNoRepeat && recentIds.includes(item.id)) return false;
+          return true;
+        });
+      };
+
+      // 1. Strict match
+      let pool = applyFilters({ useMood: true, useMeal: true, useNoRepeat: true });
+
+      // 2. Fallback: Ignore Mood if fewer than 2 items
+      if (pool.length < 2 && state.mood) {
+        pool = applyFilters({ useMood: false, useMeal: true, useNoRepeat: true });
+        fallbackUsed = 'Showing close matches for your mood.';
+      }
+
+      // 3. Fallback: Ignore No-Repeat if still fewer than 2 items
+      if (pool.length < 2 && state.noRepeat) {
+        pool = applyFilters({ useMood: false, useMeal: true, useNoRepeat: false });
+        fallbackUsed = 'Pool was small — included recent meals so you can spin.';
+      }
+
+      // 4. Fallback: Ignore Meal filter as final safety net
+      if (pool.length < 2) {
+        pool = applyFilters({ useMood: false, useMeal: false, useNoRepeat: false });
+        fallbackUsed = `Showing all ${state.money} matches.`;
+      }
+
+      if (fallbackUsed) {
+        noticeText.textContent = fallbackUsed;
+        notice.classList.remove('hidden');
+      } else {
+        notice.classList.add('hidden');
+      }
+
+      // Shuffle and cap wheel display at 12 slices for crisp readability
+      const shuffled = shuffleArray(pool);
+      currentPool = shuffled.slice(0, 12);
+      document.getElementById('matchCount').textContent = pool.length;
+      drawWheel();
+    }
+
+    // ---------------------------------------------------------
+    // 6. HTML5 CANVAS SPINNING WHEEL
+    // ---------------------------------------------------------
+    const wheelCanvas = document.getElementById('wheelCanvas');
+    const wheelCtx = wheelCanvas.getContext('2d');
+
+    function resizeWheelCanvas() {
+      const rect = wheelCanvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const size = Math.max(220, Math.floor(rect.width));
+      wheelCanvas.width = size * dpr;
+      wheelCanvas.height = size * dpr;
+      wheelCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawWheel();
+    }
+
+    function truncateLabel(text, maxLen = 14) {
+      return text.length > maxLen ? text.slice(0, maxLen - 1) + '…' : text;
+    }
+
+    function drawWheel() {
+      const dpr = window.devicePixelRatio || 1;
+      const size = wheelCanvas.width / dpr;
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = cx - 6;
+
+      wheelCtx.clearRect(0, 0, size, size);
+
+      const items = currentPool.length ? currentPool : FOODS.slice(0, 8);
+      const count = items.length;
+      const arc = (2 * Math.PI) / count;
+
+      // Outer rim ring
+      wheelCtx.beginPath();
+      wheelCtx.arc(cx, cy, radius + 4, 0, 2 * Math.PI);
+      wheelCtx.fillStyle = '#1D1D1F';
+      wheelCtx.fill();
+
+      wheelCtx.save();
+      wheelCtx.translate(cx, cy);
+      wheelCtx.rotate(currentRotation);
+
+      items.forEach((item, i) => {
+        const startAngle = i * arc;
+        const endAngle = startAngle + arc;
+        const color = SLICE_COLORS[i % SLICE_COLORS.length];
+
+        // Slice wedge
+        wheelCtx.beginPath();
+        wheelCtx.moveTo(0, 0);
+        wheelCtx.arc(0, 0, radius, startAngle, endAngle);
+        wheelCtx.closePath();
+        wheelCtx.fillStyle = color;
+        wheelCtx.fill();
+        wheelCtx.lineWidth = 2;
+        wheelCtx.strokeStyle = '#FFFDF7';
+        wheelCtx.stroke();
+
+        // Text & Emoji
+        wheelCtx.save();
+        wheelCtx.rotate(startAngle + arc / 2);
+        wheelCtx.textAlign = 'right';
+        wheelCtx.textBaseline = 'middle';
+
+        const isLightSlice = ['#FCBF49', '#FFD166'].includes(color);
+        wheelCtx.fillStyle = isLightSlice ? '#1D1D1F' : '#FFFFFF';
+
+        const fontSize = count > 10 ? 10 : count > 7 ? 11 : 12.5;
+        wheelCtx.font = `700 ${fontSize}px "Fredoka", sans-serif`;
+        wheelCtx.fillText(truncateLabel(item.name, count > 10 ? 12 : 15), radius - 26, 0);
+
+        // Emoji near rim
+        wheelCtx.font = `${count > 10 ? 12 : 15}px sans-serif`;
+        wheelCtx.fillText(item.emoji, radius - 8, 1);
+
+        wheelCtx.restore();
+      });
+
+      wheelCtx.restore();
+    }
+
+    function spinWheel(excludeId = null) {
+      if (isSpinning) return;
+      getAudioCtx(); // unlock Web Audio on user tap
+
+      computeFoodPool(excludeId);
+      const items = currentPool;
+      if (!items.length) return;
+
+      isSpinning = true;
+      const spinBtn = document.getElementById('spinBtn');
+      const hubBtn = document.getElementById('hubSpinBtn');
+      const pointer = document.getElementById('wheelPointer');
+      spinBtn.disabled = true;
+      hubBtn.disabled = true;
+      pointer.classList.add('pointer-bounce');
+
+      const count = items.length;
+      const arc = (2 * Math.PI) / count;
+      const winnerIndex = Math.floor(Math.random() * count);
+      const winner = items[winnerIndex];
+
+      // Pointer sits at top (-PI/2). Align center of winnerIndex slice to top.
+      const sliceCenterAngle = winnerIndex * arc + arc / 2;
+      const targetAngleMod = ((-Math.PI / 2 - sliceCenterAngle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+      const currentMod = ((currentRotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      let deltaAngle = targetAngleMod - currentMod;
+      if (deltaAngle < 0) deltaAngle += 2 * Math.PI;
+
+      const fullSpins = 5 + Math.floor(Math.random() * 2); // 5-6 full spins
+      const totalRotation = fullSpins * 2 * Math.PI + deltaAngle;
+      const startRotation = currentRotation;
+      const duration = 3100; // ~3.1 seconds
+      const startTime = performance.now();
+
+      let lastSlicePassed = -1;
+
+      function easeOutCubic(t) {
+        return 1 - Math.pow(1 - t, 3);
+      }
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / duration);
+        const eased = easeOutCubic(t);
+
+        currentRotation = startRotation + totalRotation * eased;
+        drawWheel();
+
+        // Trigger tick sound every time a slice crosses the top pointer
+        const slicePassed = Math.floor((currentRotation + Math.PI / 2) / arc);
+        if (slicePassed !== lastSlicePassed) {
+          lastSlicePassed = slicePassed;
+          playTickSound();
+        }
+
+        if (t < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          isSpinning = false;
+          spinBtn.disabled = false;
+          hubBtn.disabled = false;
+          pointer.classList.remove('pointer-bounce');
+
+          playWinChime();
+          fireConfetti();
+          addToHistory(winner.id);
+          lastPickedId = winner.id;
+          showResultModal(winner);
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // ---------------------------------------------------------
+    // 7. RESULT MODAL & "WHERE TO GET IT"
+    // ---------------------------------------------------------
+    function getPriceForRegion(food) {
+      return state.region === 'NG' ? food.price_ngn : food.price_cad;
+    }
+
+    function getDeliveryApps(food) {
+      const q = encodeURIComponent(food.name);
+      if (state.region === 'NG') {
+        return [
+          { name: 'Chowdeck', url: `https://chowdeck.com/search?q=${q}`, color: 'bg-[#004D40] text-white' },
+          { name: 'Glovo', url: `https://glovoapp.com/ng/en/lagos/?search=${q}`, color: 'bg-[#FFC244] text-brandDark' },
+          { name: 'FoodCourt', url: `https://www.google.com/search?q=${encodeURIComponent('FoodCourt Nigeria ' + food.name)}`, color: 'bg-[#E63946] text-white' },
+        ];
+      }
+      return [
+        { name: 'Uber Eats', url: `https://www.ubereats.com/search?q=${q}`, color: 'bg-[#06C167] text-white' },
+        { name: 'DoorDash', url: `https://www.doordash.com/search/store/${q}/`, color: 'bg-[#FF3008] text-white' },
+        { name: 'Skip', url: `https://www.skipthedishes.com/search?q=${q}`, color: 'bg-[#FF6B00] text-white' },
+      ];
+    }
+
+    function showResultModal(food) {
+      activeResultFood = food;
+      document.getElementById('resultEmoji').textContent = food.emoji;
+      document.getElementById('resultName').textContent = food.name;
+      document.getElementById('resultPricePill').textContent = `${food.money} • ${getPriceForRegion(food)}`;
+      document.getElementById('resultCuisineTag').textContent = food.origin === 'Nigerian' ? '🇳🇬 Nigerian' : '🍔 Western';
+      document.getElementById('resultMealTag').textContent = food.meal.join(' • ');
+      document.getElementById('resultQuickTip').textContent = food.quick_tip;
+
+      // Maps & Recipe links
+      document.getElementById('mapsLink').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(food.maps_query)}`;
+      document.getElementById('recipeLink').href = `https://www.youtube.com/results?search_query=${encodeURIComponent('how to make ' + food.name)}`;
+
+      // Dynamic Delivery Apps
+      document.getElementById('deliveryRegionLabel').textContent = state.region === 'NG' ? 'Nigeria' : 'North America';
+      const deliveryWrap = document.getElementById('deliveryButtons');
+      deliveryWrap.innerHTML = '';
+      getDeliveryApps(food).forEach(app => {
+        const a = document.createElement('a');
+        a.href = app.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.className = `min-h-[44px] rounded-xl text-xs font-display font-bold flex items-center justify-center shadow-sm active:scale-95 transition ${app.color}`;
+        a.textContent = app.name;
+        deliveryWrap.appendChild(a);
+      });
+
+      updateSaveButtonUI();
+      document.getElementById('resultModal').classList.remove('hidden');
+    }
+
+    function updateSaveButtonUI() {
+      if (!activeResultFood) return;
+      const isFav = state.favorites.includes(activeResultFood.id);
+      document.getElementById('saveFavIcon').textContent = isFav ? '❤️' : '🤍';
+      document.getElementById('saveFavText').textContent = isFav ? 'Saved' : 'I Like It';
+    }
+
+    function closeResultModal() {
+      document.getElementById('resultModal').classList.add('hidden');
+    }
+
+    // ---------------------------------------------------------
+    // MULTI-PLATFORM SHARE SHEET LOGIC
+    // ---------------------------------------------------------
+    let activeShareFood = null;
+
+    function buildSharePayload(food) {
+      const price = getPriceForRegion(food);
+      const url = window.location.href;
+      const text = `Spin and Eat picked ${food.name} ${food.emoji} for me today! (${food.money} • ${price}) — Don't know what to eat? Let it decide!`;
+      return {
+        title: `Spin and Eat: ${food.name}`,
+        text,
+        url,
+        fullMessage: `${text}\n\n${url}`,
+      };
+    }
+
+    function openShareSheet(food) {
+      activeShareFood = food;
+      document.getElementById('shareSubtitle').textContent = `Sharing "${food.name}" ${food.emoji}`;
+
+      const nativeBtn = document.getElementById('nativeShareBtn');
+      if (navigator.share) {
+        nativeBtn.classList.remove('hidden');
+      } else {
+        nativeBtn.classList.add('hidden');
+      }
+
+      document.getElementById('shareModal').classList.remove('hidden');
+    }
+
+    function closeShareSheet() {
+      document.getElementById('shareModal').classList.add('hidden');
+    }
+
+    function shareToWhatsApp(food) {
+      openShareSheet(food);
+    }
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('Copied to clipboard! 📋');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copied to clipboard! 📋');
+      } catch (e) {
+        showToast('Copy failed — please copy manually');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // ---------------------------------------------------------
+    // 8. FAVORITES & HISTORY (localStorage)
+    // ---------------------------------------------------------
+    function toggleFavorite(foodId) {
+      const idx = state.favorites.indexOf(foodId);
+      if (idx === -1) {
+        state.favorites.unshift(foodId);
+        showToast('Saved to Favorites ❤️');
+      } else {
+        state.favorites.splice(idx, 1);
+        showToast('Removed from Favorites');
+      }
+      saveState();
+      updateFavBadge();
+      updateSaveButtonUI();
+      renderFavorites();
+    }
+
+    function updateFavBadge() {
+      const count = state.favorites.length;
+      const badge = document.getElementById('favBadge');
+      const header = document.getElementById('favHeaderCount');
+      badge.textContent = count;
+      badge.classList.toggle('hidden', count === 0);
+      header.textContent = `${count} saved`;
+    }
+
+    function addToHistory(foodId) {
+      state.history.unshift({ id: foodId, date: new Date().toISOString() });
+      state.history = state.history.slice(0, 20);
+      saveState();
+      renderHistory();
+    }
+
+    function formatTimeAgo(iso) {
+      const diffMins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+      if (diffMins < 1) return 'Just now';
+      if (diffMins < 60) return `${diffMins}m ago`;
+      const diffHrs = Math.floor(diffMins / 60);
+      if (diffHrs < 24) return `${diffHrs}h ago`;
+      const diffDays = Math.floor(diffHrs / 24);
+      return `${diffDays}d ago`;
+    }
+
+    function renderFavorites() {
+      const list = document.getElementById('favoritesList');
+      if (!state.favorites.length) {
+        list.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-black/5 shadow-card">
+            <div class="text-5xl mb-3">🍽️</div>
+            <h3 class="font-display font-bold text-lg text-brandDark">No favorites yet</h3>
+            <p class="text-xs text-neutral-500 mt-1">Spin the wheel and tap <strong>"I Like It"</strong> to keep your go-to meals here.</p>
+          </div>`;
+        return;
+      }
+
+      list.innerHTML = state.favorites.map(id => {
+        const food = FOODS.find(f => f.id === id);
+        if (!food) return '';
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-black/5 shadow-card flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-12 h-12 rounded-2xl bg-brandSoft flex items-center justify-center text-2xl shrink-0">${food.emoji}</div>
+                <div class="min-w-0">
+                  <h4 class="font-display font-bold text-base text-brandDark truncate">${food.name}</h4>
+                  <p class="text-xs font-medium text-neutral-500">${food.origin} • ${food.money} • ${getPriceForRegion(food)}</p>
+                </div>
+              </div>
+              <button onclick="toggleFavorite('${food.id}')" class="w-9 h-9 rounded-xl bg-red-50 text-brandRed text-sm font-bold flex items-center justify-center shrink-0 active:scale-95 transition" title="Remove">
+                ✕
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="openFoodById('${food.id}')" class="min-h-[40px] rounded-xl bg-brandSoft text-brandDark font-bold text-xs flex items-center justify-center gap-1 active:scale-95 transition">
+                📍 Where to get it
+              </button>
+              <button onclick="shareFoodById('${food.id}')" class="min-h-[40px] rounded-xl bg-[#25D366]/15 text-[#128C7E] font-bold text-xs flex items-center justify-center gap-1 active:scale-95 transition">
+                📲 WhatsApp Share
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      if (!state.history.length) {
+        list.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-black/5 shadow-card">
+            <div class="text-5xl mb-3">🕒</div>
+            <h3 class="font-display font-bold text-lg text-brandDark">No spins yet</h3>
+            <p class="text-xs text-neutral-500 mt-1">Your recent meal picks will show up here automatically.</p>
+          </div>`;
+        return;
+      }
+
+      list.innerHTML = state.history.map((entry, idx) => {
+        const food = FOODS.find(f => f.id === entry.id);
+        if (!food) return '';
+        const isSkipped = state.noRepeat && idx < 5;
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-black/5 shadow-card flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-2xl bg-brandSoft flex items-center justify-center text-2xl shrink-0">${food.emoji}</div>
+              <div class="min-w-0">
+                <h4 class="font-display font-bold text-sm text-brandDark truncate">${food.name}</h4>
+                <p class="text-[11px] font-medium text-neutral-500">
+                  ${formatTimeAgo(entry.date)} • ${food.money}
+                  ${isSkipped ? '<span class="ml-1 text-brandRed font-bold">(Skipped)</span>' : ''}
+                </p>
+              </div>
+            </div>
+            <button onclick="openFoodById('${food.id}')" class="min-h-[36px] px-3 rounded-xl bg-brandCream border border-black/10 text-xs font-bold text-brandDark shrink-0 active:scale-95 transition">
+              View
+            </button>
+          </div>`;
+      }).join('');
+    }
+
+    window.openFoodById = function(id) {
+      const food = FOODS.find(f => f.id === id);
+      if (food) showResultModal(food);
+    };
+
+    window.shareFoodById = function(id) {
+      const food = FOODS.find(f => f.id === id);
+      if (food) shareToWhatsApp(food);
+    };
+
+    window.toggleFavorite = toggleFavorite;
+
+    // ---------------------------------------------------------
+    // 9. TOAST NOTIFICATION
+    // ---------------------------------------------------------
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2000);
+    }
+
+    // ---------------------------------------------------------
+    // 10. UI SYNC & EVENT LISTENERS
+    // ---------------------------------------------------------
+    function syncHeaderUI() {
+      document.getElementById('regionFlag').textContent = state.region === 'NG' ? '🇳🇬' : '🇨🇦';
+      document.getElementById('regionCurrency').textContent = state.region === 'NG' ? '₦' : '$';
+      document.getElementById('soundToggle').textContent = state.soundEnabled ? '🔊' : '🔇';
+      document.getElementById('noRepeatToggle').checked = state.noRepeat;
+      document.getElementById('noRepeatQuick').checked = state.noRepeat;
+    }
+
+    function syncFilterButtons() {
+      document.querySelectorAll('.filter-chip').forEach(btn => {
+        const type = btn.dataset.filter;
+        const val = btn.dataset.value;
+        btn.classList.toggle('chip-active', state[type] === val);
+      });
+      document.querySelectorAll('.money-btn').forEach(btn => {
+        btn.classList.toggle('money-active', btn.dataset.money === state.money);
+      });
+      document.querySelectorAll('.mood-btn').forEach(btn => {
+        btn.classList.toggle('mood-active', btn.dataset.mood === state.mood);
+      });
+    }
+
+    function switchTab(tabName) {
+      ['spin', 'favorites', 'history'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-brandRed', active);
+        btn.classList.toggle('font-bold', active);
+        btn.classList.toggle('text-neutral-500', !active);
+        btn.classList.toggle('font-semibold', !active);
+      });
+      if (tabName === 'spin') resizeWheelCanvas();
+      if (tabName === 'favorites') renderFavorites();
+      if (tabName === 'history') renderHistory();
+    }
+
+    // Bind events
+    document.getElementById('regionToggle').addEventListener('click', () => {
+      state.region = state.region === 'NG' ? 'CA' : 'NG';
+      saveState();
+      syncHeaderUI();
+      renderFavorites();
+      showToast(state.region === 'NG' ? 'Switched to Nigeria (₦)' : 'Switched to North America ($)');
+      if (activeResultFood && !document.getElementById('resultModal').classList.contains('hidden')) {
+        showResultModal(activeResultFood);
+      }
+    });
+
+    document.getElementById('soundToggle').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      saveState();
+      syncHeaderUI();
+      showToast(state.soundEnabled ? 'Sound On 🔊' : 'Sound Muted 🔇');
+    });
+
+    document.querySelectorAll('.filter-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state[btn.dataset.filter] = btn.dataset.value;
+        saveState();
+        syncFilterButtons();
+        computeFoodPool();
+      });
+    });
+
+    document.querySelectorAll('.money-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.money = btn.dataset.money;
+        saveState();
+        syncFilterButtons();
+        computeFoodPool();
+      });
+    });
+
+    document.querySelectorAll('.mood-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const m = btn.dataset.mood;
+        state.mood = state.mood === m ? null : m;
+        saveState();
+        syncFilterButtons();
+        computeFoodPool();
+      });
+    });
+
+    document.getElementById('clearMoodBtn').addEventListener('click', () => {
+      state.mood = null;
+      saveState();
+      syncFilterButtons();
+      computeFoodPool();
+    });
+
+    function setNoRepeat(val) {
+      state.noRepeat = val;
+      saveState();
+      syncHeaderUI();
+      computeFoodPool();
+      renderHistory();
+      showToast(val ? 'No Repeat ON' : 'No Repeat OFF');
+    }
+
+    document.getElementById('noRepeatToggle').addEventListener('change', e => setNoRepeat(e.target.checked));
+    document.getElementById('noRepeatQuick').addEventListener('change', e => setNoRepeat(e.target.checked));
+
+    document.getElementById('spinBtn').addEventListener('click', () => spinWheel());
+    document.getElementById('hubSpinBtn').addEventListener('click', () => spinWheel());
+
+    document.getElementById('closeResultBtn').addEventListener('click', closeResultModal);
+    document.getElementById('resultModal').addEventListener('click', e => {
+      if (e.target.id === 'resultModal') closeResultModal();
+    });
+
+    document.getElementById('saveFavBtn').addEventListener('click', () => {
+      if (activeResultFood) toggleFavorite(activeResultFood.id);
+    });
+
+    document.getElementById('spinAgainBtn').addEventListener('click', () => {
+      closeResultModal();
+      setTimeout(() => spinWheel(lastPickedId), 120);
+    });
+
+    document.getElementById('shareWhatsappBtn').addEventListener('click', () => {
+      if (activeResultFood) openShareSheet(activeResultFood);
+    });
+
+    document.getElementById('closeShareBtn').addEventListener('click', closeShareSheet);
+    document.getElementById('shareModal').addEventListener('click', e => {
+      if (e.target.id === 'shareModal') closeShareSheet();
+    });
+
+    document.getElementById('nativeShareBtn').addEventListener('click', async () => {
+      if (!activeShareFood || !navigator.share) return;
+      const payload = buildSharePayload(activeShareFood);
+      try {
+        await navigator.share({
+          title: payload.title,
+          text: payload.text,
+          url: payload.url,
+        });
+        closeShareSheet();
+      } catch (e) {
+        // User cancelled share sheet
+      }
+    });
+
+    document.querySelectorAll('.share-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!activeShareFood) return;
+        const platform = btn.dataset.share;
+        const { title, text, url, fullMessage } = buildSharePayload(activeShareFood);
+        const encMsg = encodeURIComponent(fullMessage);
+        const encText = encodeURIComponent(text);
+        const encUrl = encodeURIComponent(url);
+        const encTitle = encodeURIComponent(title);
+
+        let shareUrl = '';
+        if (platform === 'whatsapp') shareUrl = `https://wa.me/?text=${encMsg}`;
+        if (platform === 'sms') shareUrl = `sms:?body=${encMsg}`;
+        if (platform === 'x') shareUrl = `https://twitter.com/intent/tweet?text=${encText}&url=${encUrl}`;
+        if (platform === 'facebook') shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encUrl}&quote=${encText}`;
+        if (platform === 'telegram') shareUrl = `https://t.me/share/url?url=${encUrl}&text=${encText}`;
+        if (platform === 'email') shareUrl = `mailto:?subject=${encTitle}&body=${encMsg}`;
+
+        if (shareUrl) {
+          window.open(shareUrl, '_blank', 'noopener,noreferrer');
+          closeShareSheet();
+        }
+      });
+    });
+
+    document.getElementById('copyShareBtn').addEventListener('click', () => {
+      if (!activeShareFood) return;
+      const { fullMessage } = buildSharePayload(activeShareFood);
+      copyTextToClipboard(fullMessage);
+      closeShareSheet();
+    });
+
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      state.history = [];
+      saveState();
+      renderHistory();
+      computeFoodPool();
+      showToast('History cleared');
+    });
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    window.addEventListener('resize', resizeWheelCanvas);
+
+    // ---------------------------------------------------------
+    // 11. INITIALIZE APP
+    // ---------------------------------------------------------
+    window.addEventListener('load', () => {
+      syncHeaderUI();
+      syncFilterButtons();
+      updateFavBadge();
+      computeFoodPool();
+      resizeWheelCanvas();
+      renderFavorites();
+      renderHistory();
+    });
+  </script>
+</body>
+</html>
+```
